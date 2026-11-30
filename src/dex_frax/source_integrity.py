@@ -7,6 +7,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
 from .human_motion_constants import source_reference_scope
+from .v8 import xsens
 
 
 POLICY = 'native_source_jump_v11'
@@ -30,7 +31,7 @@ def resolve_source(motion, source):
         return source
     if 'LeftShin' in motion.names:
         return 'soma'
-    return 'mocap' if 'LeftHandIndex1' in motion.names else 'lafan'
+    return 'mocap' if 'LeftHandIndex1' in motion.names or xsens.matches(motion.names) else 'lafan'
 
 
 def step_vectors(values, rotation):

@@ -9,6 +9,7 @@ from .human_motion_constants import (
 )
 from .robot_profile import SMPLX_LIMB_JOINTS
 from .source_integrity import stable_segments
+from .v8 import xsens
 from .v8.math3d import unit
 
 
@@ -74,6 +75,9 @@ def _knee_extension(positions, femur_rotation, fps):
 
 def inspect_speeds(p, r, source, fps, *, ground_running=False, frame_origin=0):
     """Compute reference exceedances in a Z-up world on one sample grid."""
+    if source == 'mocap' and xsens.matches(p):
+        p = {xsens.semantic_name(name): value for name, value in p.items()}
+        r = {xsens.semantic_name(name): value for name, value in r.items()}
     checks, skipped, landmarks = {}, {}, {}
     root = 'pelvis' if source == 'smplx' else 'Hips'
     torso = next((k for k in ('spine3', 'Spine2', 'Spine1', 'Spine') if k in r), None)
