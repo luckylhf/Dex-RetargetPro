@@ -53,10 +53,38 @@ def rest_forearm_width(motion,side):
     return width
 
 
+STYLE100_ALIASES = {
+    'Spine': 'Chest',
+    'LeftUpLeg': 'LeftHip', 'LeftLeg': 'LeftKnee', 'LeftFoot': 'LeftAnkle',
+    'LeftArm': 'LeftShoulder', 'LeftForeArm': 'LeftElbow', 'LeftHand': 'LeftWrist',
+    'RightUpLeg': 'RightHip', 'RightLeg': 'RightKnee', 'RightFoot': 'RightAnkle',
+    'RightArm': 'RightShoulder', 'RightForeArm': 'RightElbow', 'RightHand': 'RightWrist',
+}
+
+
+def style100_rig(p):
+    """The 100STYLE BVH rig uses Chest/Hip/Knee/Shoulder instead of Spine/UpLeg/Leg/Arm."""
+    return ('Chest' in p and 'Spine' not in p and 'RightHip' in p and
+            'RightShoulder' in p and 'RightKnee' in p and 'RightElbow' in p)
+
+
+def style100_aliases(p, r):
+    q = dict(p)
+    qr = dict(r)
+    for target, source in STYLE100_ALIASES.items():
+        if source in p:
+            q[target] = p[source]
+            qr[target] = r[source]
+    return q, qr
+
+
 def adapt(motion, source='auto'):
     p,r=motion.fk();n=len(p['Hips']);fps=motion.fps
+    style100 = style100_rig(p)
+    if style100:
+        p, r = style100_aliases(p, r)
     if source=='auto':
-        source='soma' if 'LeftShin' in p else ('mocap' if 'LeftHandIndex1' in p else 'lafan')
+        source='soma' if 'LeftShin' in p else ('mocap' if ('LeftHandIndex1' in p or style100) else 'lafan')
     if source not in ('soma','lafan','mocap'):raise ValueError(source)
     hipname,kneename=('Leg','Shin') if source=='soma' else ('UpLeg','Leg')
     neck='Neck1' if source=='soma' else 'Neck'
@@ -69,11 +97,13 @@ def adapt(motion, source='auto'):
     pelvis_up=r['Hips']@np.array([0.,1.,0.] if source=='mocap' else [1.,0.,0.])
     root=frame_yz(p['Left'+hipname]-p['Right'+hipname],pelvis_up)
     torso=frame_yz(p['LeftArm']-p['RightArm'],p[neck]-p[spine])
-    t={'root_r':root,'torso_r':torso,'hips':p['Hips'],'source_type':source,'fps':fps,'sides':{},'p':p,'r':r}
+    t={'root_r':root,'torso_r':torso,'hips':p['Hips'],'source_type':source,'source_rig':'100style' if style100 else source,'fps':fps,'sides':{},'p':p,'r':r}
     if 'Head' in r:
         rest = replace(motion, local_p=np.asarray(motion.offsets)[None],
                        local_r=np.broadcast_to(np.eye(3), (1, len(motion.names), 3, 3)))
         rest_p, rest_r = rest.fk()
+        if style100:
+            rest_p, rest_r = style100_aliases(rest_p, rest_r)
         neutral = frame_yz(rest_p['LeftArm'] - rest_p['RightArm'], rest_p[neck] - rest_p[spine])[0]
         if np.linalg.det(neutral) > .99:
             mount = rest_r['Head'][0].T @ neutral
@@ -87,6 +117,10 @@ def adapt(motion, source='auto'):
         t['head_r'] = torso.copy()
         t['head_calibration'] = 'neutral_missing_head'
     offsets=dict(zip(motion.names,motion.offsets))
+    if style100:
+        for target, src_name in STYLE100_ALIASES.items():
+            if src_name in offsets:
+                offsets[target] = offsets[src_name]
     if source=='soma':
         fp=REFERENCE/'NVIDIA/soma_retargeter/assets/soma/contact_processing/soma_contact_config.json'
         authored=json.loads(fp.read_text())['foot_landmarks']['rigs']['soma']
@@ -114,8 +148,8 @@ def adapt(motion, source='auto'):
                 if np.linalg.norm(offsets[toe])<.03:raise ValueError('Unusable mocap Foot End Site')
                 forward=np.array([0.,0.,1.]);up=np.array([0.,1.,0.])
                 foot_frame=frame_xz(r[ankle]@forward,r[ankle]@up)
-                forearm_local=rest_forearm_width(motion,s)
-                foot_cal='mocap Y-up foot frame; parsed End Site toe; inferred heel'
+                forearm_local=np.array([0.,-1.,0.]) if style100 else rest_forearm_width(motion,s)
+                foot_cal='100STYLE Y-up foot frame; parsed End Site toe; inferred heel' if style100 else 'mocap Y-up foot frame; parsed End Site toe; inferred heel'
             else:
                 foot_frame,heel,toe_p,foot_cal,scene=lafan_foot(motion,p,r,s)
                 t['scene_ground']=scene
