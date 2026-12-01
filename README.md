@@ -4,13 +4,27 @@
 
 ## 安装和运行
 
-推荐 Python 3.12。在解压后的源码包或 Git 工作区根目录执行。安装从 Python 包索引获取求解依赖。
+转换、精修和验收必须使用 **Python 3.12.x、JAX 0.12.0.1 和 JAXLIB 0.12.0.1**。在解压后的源码包或 Git 工作区根目录按 [依赖锁定文件](requirements-lock.txt) 安装 CPU 环境。
 
 ```sh
 python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install -c requirements-lock.txt .
 export DEX_FRAX_ASSETS="$PWD/assets/dex_evt"
+```
+
+启动前用实际运行转换的 Python 检查版本。批处理脚本也必须使用通过这项检查的解释器。
+
+```sh
+python - <<'PY'
+import sys
+import jax
+import jaxlib
+
+if sys.version_info[:2] != (3, 12) or (jax.__version__, jaxlib.__version__) != ("0.12.0.1", "0.12.0.1"):
+    raise SystemExit(f"版本不匹配：Python {sys.version.split()[0]}，JAX {jax.__version__}，JAXLIB {jaxlib.__version__}")
+print(sys.executable)
+PY
 ```
 
 从 wheel 安装时，将安装命令中的 `.` 替换成 wheel 路径，并将 `DEX_FRAX_ASSETS` 指向配套的 Dex 31 轴资产目录。约束文件位于源码包根目录。LaFAN 和 SOMA 输入还需配置人体表面几何。 [机器人资产](assets/dex_evt/README.md) · [输入配置](docs/INPUTS.md)
