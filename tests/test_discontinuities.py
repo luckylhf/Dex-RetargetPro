@@ -3,7 +3,8 @@ from types import SimpleNamespace
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from dex_frax.discontinuities import Discontinuities, Signal, detect, matches
+from dex_frax.cli import sha
+from dex_frax.discontinuities import Discontinuities, Signal, detect, matches, source_evidence
 
 
 def test_marks_short_root_pulse_below_existing_speed_limit():
@@ -38,6 +39,65 @@ def test_rotation_uses_physical_step_and_marks_sustained_rate_separately():
 def test_stage_matching_uses_timestamp_across_sampling_rates():
     assert matches(dict(intervals=[39, 41]), [dict(intervals=[23, 25])], 50, 30)
     assert not matches(dict(intervals=[39, 41]), [dict(intervals=[39, 41])], 50, 30)
+
+
+def test_xsens_native_discontinuities_find_wrist_and_ankle_evidence(tmp_path):
+    arms = '\n'.join(
+        f'''JOINT {side}Shoulder {{
+            OFFSET {sign * 15} 0 0
+            JOINT {side}Elbow {{
+                OFFSET {sign * 30} 0 0
+                CHANNELS 3 Zrotation Xrotation Yrotation
+                JOINT {side}Wrist {{ OFFSET {sign * 25} 0 0 }}
+            }}
+        }}'''
+        for side, sign in (('Left', 1), ('Right', -1))
+    )
+    legs = '\n'.join(
+        f'''JOINT {side}Hip {{
+            OFFSET {sign * 10} -10 0
+            JOINT {side}Knee {{
+                OFFSET 0 -40 0
+                CHANNELS 3 Zrotation Xrotation Yrotation
+                JOINT {side}Ankle {{ OFFSET 0 -40 0 }}
+            }}
+        }}'''
+        for side, sign in (('Left', 1), ('Right', -1))
+    )
+    frames = np.zeros((14, 15))
+    endpoints = (
+        ('Left', 'hand', 3), ('Right', 'hand', 5), ('Left', 'foot', 7), ('Right', 'foot', 9),
+    )
+    for channel, (_, _, frame) in enumerate(endpoints):
+        frames[frame, 3 + 3 * channel] = 20.
+    path = tmp_path / 'xsens.bvh'
+    path.write_text(f'''HIERARCHY
+ROOT Hips {{
+    OFFSET 0 0 0
+    CHANNELS 3 Xposition Yposition Zposition
+    JOINT Chest {{ OFFSET 0 15 0
+        {arms}
+    }}
+    {legs}
+}}
+MOTION
+Frames: {len(frames)}
+Frame Time: 0.02
+''' + '\n'.join(' '.join(map(str, row)) for row in frames) + '\n')
+    meta = dict(input=str(path), input_sha256=sha(path),
+                bvh_input_convention=dict(units='cm', translations='absolute'))
+    definitions = [Signal(f'{side}_{part}', .035, 'm/s', side=side, part=part)
+                   for side, part, _ in endpoints]
+
+    events, fps, status = source_evidence(meta, definitions, (len(frames) - 1) / 50.)
+
+    assert status == 'verified_native_bvh' and fps == 50.
+    for signal, (_, _, frame) in zip(definitions, endpoints, strict=True):
+        event, = events[signal.key]
+        assert event['intervals'] == [frame - 1, frame + 1]
+        assert 'reversal' in event['reasons']
+    assert 'source_joint:LeftElbow' in events
+    assert 'source_joint:RightAnkle' in events
 
 
 def test_reconstruction_preserves_contact_guard_and_airborne_samples():

@@ -10,6 +10,7 @@ from .robot_profile import (
     ROOT_ANGULAR_LIMIT_RAD_S, ROOT_EXTRA_DROP_TOLERANCE_M, ROOT_LINEAR_LIMIT_M_S, ROOT_NEIGHBOR_JUMP_FLOOR_M,
 )
 from .temporal_repair import regress_at
+from .v8 import xsens
 
 
 @dataclass(frozen=True)
@@ -145,7 +146,8 @@ def source_evidence(meta, definitions, duration):
     source_signals = {'root_translation': pos, 'pelvis_height': pos[:, 2:3],
                       'root_rotation': motion.local_r[:count, root]}
     if any(s.part for s in definitions):
-        by_name = {name.lower(): i for i, name in enumerate(motion.names)}
+        names = map(xsens.semantic_name, motion.names) if xsens.matches(motion.names) else motion.names
+        by_name = {name.lower(): i for i, name in enumerate(names)}
         for signal in definitions:
             if not signal.part:
                 continue
