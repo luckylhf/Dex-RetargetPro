@@ -19,8 +19,9 @@ def model_spec(path):
     path = Path(path).resolve()
     spec = mujoco.MjSpec.from_file(str(path))
     original = spec.compile()
-    # The upstream pelvis has inferred inertia. Preserve it before changing
-    # visual meshes so that loading the retarget geometry does not change mass.
+    # Bake the compiled inertia for every body without an explicit inertial
+    # component before visual mesh substitution. Otherwise changing a visual
+    # mesh can silently change that body's mass, COM and inertia.
     for body in spec.bodies:
         if body.name != 'world' and not body.explicitinertial:
             compiled = original.body(body.name)

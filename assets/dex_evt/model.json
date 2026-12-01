@@ -3,8 +3,8 @@
   "head": "actuated_yaw_pitch",
   "hands": false,
   "source": "Tienkung_Dex_Model_All",
-  "source_revision": "38a57cd9824a7650d2ba3815eef1741c8a172386",
-  "model_sha256": "815076b614f613d84da8cd29ad80021e6af298b142805cddc4bd07f8a7fce7cf",
+  "source_revision": "01adf773a116709357e265b987664b4a0349bedd",
+  "model_sha256": "667acb63106772d2a8413608bd76d488abf99b414ae4247a4c29acc05c53f784",
   "urdf_sha256": "538ee30dab3c18fe575c1f97e943e02edf37205f9083fd070a6e49833eb0b6c6",
   "joint_names": [
     "hip_pitch_l_joint",
