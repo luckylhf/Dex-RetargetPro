@@ -55,9 +55,12 @@ SUPPORT_LEG_RECIPES={
 }
 
 
-def repair_limits():
+def repair_limits(repair_budget=None):
     """Read the packaged per-attempt limits for shared-budget refine."""
-    return json.loads(Path(__file__).with_name('refine_budget.json').read_text())
+    limits = json.loads(Path(__file__).with_name('refine_budget.json').read_text())
+    if repair_budget == UNLIMITED_REPAIR_BUDGET:
+        limits.update(specialist_candidate_seconds=float('inf'), cross_foot_reconstruction_seconds=float('inf'))
+    return limits
 
 
 def normalized_input_frames(meta, fallback):
@@ -658,6 +661,7 @@ def repair_output(robot,targets,xs,meta,payload,path,solve,repair_budget=None,co
     # Initial IK and the independent baseline audit have already completed.
     separate_timing = meta.get('profile') == 'refine'
     total_frames_50hz = normalized_input_frames(meta, len(payload['dof_pos']))
+    limits = repair_limits(repair_budget)
     budget_source = 'explicit'
     if repair_budget is None:
         if separate_timing:
@@ -696,9 +700,8 @@ def repair_output(robot,targets,xs,meta,payload,path,solve,repair_budget=None,co
         return dict(budget_s=repair_budget, available_budget_s=available_seconds, budget_policy=budget_policy,
                     budget_scope=budget_scope, budget_source=budget_source, full_input_frames_50hz=total_frames_50hz,
                     middle_refine_elapsed_s=elapsed_before_resume+middle_elapsed(),
-                    candidate_limits_s=limits)
+                    candidate_limits_s={key: value if np.isfinite(value) else None for key, value in limits.items()})
 
-    limits = repair_limits()
     configured_order = limits.pop('a_order','serial')
     a_order = configured_order if legacy_order else 'serial'
     if a_order not in ('serial','budgeted','phase'):
@@ -1315,7 +1318,7 @@ def repair_output(robot,targets,xs,meta,payload,path,solve,repair_budget=None,co
                 # Keep one full, unmodified parent until the complete core and its joins pass.
                 started_trial=time.monotonic()
                 local_deadline=min(ground_deadline,started_trial+limits['specialist_candidate_seconds'])
-                job['window_allowance_s']=max(0.,local_deadline-started_trial)
+                job['window_allowance_s'] = max(0., local_deadline-started_trial) if np.isfinite(local_deadline) else None
                 job['trials']=[]
                 job['dispatch_index']=next_dispatch()
                 try:
@@ -1435,7 +1438,7 @@ def repair_output(robot,targets,xs,meta,payload,path,solve,repair_budget=None,co
             try:
                 slice_s = candidate_seconds(job, recipe)
                 local_deadline = min(specialist_deadline - verification_seconds, begin + slice_s)
-                entry['window_allowance_s'] = max(0., local_deadline - begin)
+                entry['window_allowance_s'] = max(0., local_deadline-begin) if np.isfinite(local_deadline) else None
                 local_model=model if recipe==CROSS_FOOT or recipe.startswith('hand_leg') else models.get(job['module'],models.get('collision',model)) if job['module'] in ('collision','leg_collision','torso') else model
                 try:
                     if recipe == 'frax_candidate':

@@ -185,7 +185,7 @@ def test_refine_default_clock_starts_after_audit_and_stops_before_temporal(tmp_p
         if budget is None:
             clock[0]=deadline
             raise TimeoutError('test_candidate_deadline')
-        clock[0]+=1.
+        clock[0]+=120.
         raise ValueError('test_candidate_rejection')
 
     def cleanup(self, **kwargs):
@@ -226,7 +226,10 @@ def test_refine_default_clock_starts_after_audit_and_stops_before_temporal(tmp_p
         assert result['temporal_repair']['status']=='completed'
     else:
         assert report['budget_s'] is None
-        assert deadlines[0]==220.
+        assert deadlines and all(math.isinf(deadline) for deadline in deadlines)
+        assert report['candidate_limits_s']['specialist_candidate_seconds'] is None
+        assert report['candidate_limits_s']['cross_foot_reconstruction_seconds'] is None
+        assert all(a['window_allowance_s'] is None for a in report['attempts'])
         assert not report['shared_budget_exhausted']
 
 
@@ -254,7 +257,7 @@ def test_a_leaves_temporal_time_after_specialists_hit_deadline(tmp_path,monkeypa
     monkeypatch.setattr(acceptance,'evaluate',mark_jitter)
     monkeypatch.setattr(refine_pipeline,'time',SimpleNamespace(monotonic=lambda:clock[0]))
     monkeypatch.setattr(refine_pipeline,'propose',spend_slice)
-    monkeypatch.setattr(refine_pipeline,'repair_limits',lambda:dict(
+    monkeypatch.setattr(refine_pipeline,'repair_limits',lambda budget:dict(
         specialist_candidate_seconds=20,v8_segment_seconds=50,a_order=order))
     monkeypatch.setattr(temporal_repair.Repair,'jitter',lambda self,**kw:events.append('temporal'))
     monkeypatch.setattr(sparse_jitter,'finish',lambda *args,**kwargs:[])

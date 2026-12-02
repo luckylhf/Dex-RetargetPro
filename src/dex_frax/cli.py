@@ -16,7 +16,7 @@ from .contract import (DEFAULT_FOOT_CONTACT, DEFAULT_REFINE_FLOW, DEFAULT_REFINE
 def add_repair_budget_option(parser):
     parser.add_argument('--repair-budget', choices=[UNLIMITED_REPAIR_BUDGET],
                         help=f'Refine only: default {DEFAULT_REFINE_SECONDS_PER_FRAME} seconds per 50 Hz input frame '
-                             'for the middle refine stage; use unlimited to remove this cap')
+                             'for middle refine; use unlimited to remove the stage budget and specialist candidate deadlines')
 
 
 def sha(path):
@@ -192,11 +192,12 @@ def convert(args):
             retime_started = time.monotonic()
             deadline = (float('inf') if getattr(args,'profile',None) == 'refine'
                         else retime_started+remaining_repair_s)
+            budget = getattr(args, 'repair_budget', None)
             meta,result,contact_retimed = finish_contact_timing(
-                pkl,meta,result,solve,args.mode,context,contact_timing_proposals,deadline)
+                pkl,meta,result,solve,args.mode,context,contact_timing_proposals,deadline,repair_budget=budget)
             if not contact_retimed:
                 meta,result = final_candidate(pkl,meta,result,solve,args.mode,context=context,
-                                              deadline=deadline)
+                                              deadline=deadline,repair_budget=budget)
             retime_elapsed = time.monotonic()-retime_started
             meta['stage_times_s']['final_retiming'] = retime_elapsed
             atomic_json(pkl.with_suffix('.json'),meta)

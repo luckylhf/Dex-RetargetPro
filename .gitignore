@@ -22,6 +22,9 @@ __pycache__/
 # Local development summary
 /INTERNAL_DEVELOPMENT_SUMMARY.md
 
+# Local next-version TODO（不入库）
+/NEXT_VERSION_TODO.md
+
 # Local human reference data and retired regression files
 /src/dex_frax/v8/reference/lafan1_surfaces.json
 /src/dex_frax/v8/reference/soma_surfaces.json

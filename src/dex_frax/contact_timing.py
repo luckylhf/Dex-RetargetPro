@@ -205,7 +205,7 @@ def _write_candidate(path, payload, stored, index, meta, diagnostics, sampled, q
     return description
 
 
-def finish(path, meta, quality, solve, mode, context, entries, deadline):
+def finish(path, meta, quality, solve, mode, context, entries, deadline, *, repair_budget=None):
     """Try the strongest non-stale geometry group and publish atomically."""
     import time
     from .acceptance import evaluate
@@ -246,7 +246,7 @@ def finish(path, meta, quality, solve, mode, context, entries, deadline):
         if all(b<=other[0]['span'][0] or a>=other[0]['span'][1] for other in chosen):
             chosen.append(item)
     attempts = (chosen,chosen[:1]) if len(chosen)>1 else (chosen,)
-    planning_deadline = min(deadline,time.monotonic()+repair_limits()['specialist_candidate_seconds'])
+    planning_deadline = min(deadline,time.monotonic()+repair_limits(repair_budget)['specialist_candidate_seconds'])
     model = CollisionModel(robot,dict(meta['configuration'].get('self_collision') or {},coverage='full'))
     failures = []
     for group in attempts:

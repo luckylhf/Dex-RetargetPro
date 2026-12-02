@@ -230,7 +230,7 @@ def inserted_geometry_regression(robot, targets, model, parent, fitted, index):
     return None
 
 
-def final_candidate(path, meta, quality, solve, mode, context=None, *, deadline=float('inf')):
+def final_candidate(path, meta, quality, solve, mode, context=None, *, deadline=float('inf'), repair_budget=None):
     """Try one fixed-anchor retiming for the exact exported hinges.
 
     Candidate acceptance uses a full fresh audit. The original queue and
@@ -269,7 +269,7 @@ def final_candidate(path, meta, quality, solve, mode, context=None, *, deadline=
 
     if time.monotonic() >= deadline:
         return defer()
-    window_seconds = repair_limits()['specialist_candidate_seconds']
+    window_seconds = repair_limits(repair_budget)['specialist_candidate_seconds']
     folder = path.parent
     payload = pickle.loads(path.read_bytes())
     q = payload['dof_pos']
